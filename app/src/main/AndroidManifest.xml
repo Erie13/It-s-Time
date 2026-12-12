@@ -8,8 +8,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Izin alarm tepat: wajib di Android 12+ agar alarm bisa dijadwalkan tanpa crash -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
     <application
+        android:name=".App"
         android:label="It's Time"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -23,6 +27,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".CrashActivity" android:exported="false" />
+
         <activity
             android:name=".AlarmActivity"
             android:exported="false"
@@ -31,9 +37,7 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:showWhenLocked="true"
             android:turnScreenOn="true" />
-        
-        <activity android:name=".CrashActivity" android:exported="false" />
-        
+
         <service
             android:name=".AlarmService"
             android:exported="false"
