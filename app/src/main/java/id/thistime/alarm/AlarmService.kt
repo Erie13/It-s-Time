@@ -69,7 +69,10 @@ class AlarmService : Service() {
         stopSound()
         val s = Settings(this)
         val am = getSystemService(AudioManager::class.java)
-        am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
+        if (!s.followSystem) {
+            val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            am.setStreamVolume(AudioManager.STREAM_ALARM, (maxVol * s.volume / 100).coerceIn(1, maxVol), 0)
+        }
         val def = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         val uri: Uri = when (s.sound) {
             "custom" -> s.customUri?.let(Uri::parse) ?: def
