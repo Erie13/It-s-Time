@@ -3,6 +3,7 @@ package id.thistime.alarm
 import android.Manifest
 import android.app.NotificationManager
 import android.content.Intent
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -24,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
@@ -35,6 +37,7 @@ import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,6 +69,8 @@ fun Home() {
     var mode by remember { mutableStateOf(st.mode) }
     var reps by remember { mutableIntStateOf(st.reps) }
     var snd by remember { mutableStateOf(st.sound) }
+    var volume by remember { mutableIntStateOf(st.volume) }
+    var followSystem by remember { mutableStateOf(st.followSystem) }
     var file by remember { mutableStateOf(st.customName) }
     var showPicker by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -96,7 +101,7 @@ fun Home() {
     val notifOk = resumes >= 0 && nm.areNotificationsEnabled()
     val fsiOk = Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()
 
-    fun save() { st.mode = mode; st.reps = reps; st.sound = snd }
+    fun save() { st.mode = mode; st.reps = reps; st.sound = snd; st.volume = volume; st.followSystem = followSystem }
     fun commit() {
         save()
         val sorted = alarms.sortedWith(compareBy({ it.h }, { it.m }))
@@ -207,6 +212,32 @@ fun Home() {
                 }
                 FilterChip(snd == "custom", { pick.launch(arrayOf("audio/*")) },
                     { Text(file?.let { "Suara saya: $it" } ?: "+ Suara sendiri") })
+            }
+
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Text("Ikuti volume alarm HP", color = Ice)
+                Switch(
+                    followSystem, { followSystem = it },
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = Sun, checkedThumbColor = Night,
+                        uncheckedTrackColor = RaisedHi, uncheckedThumbColor = Dim,
+                        uncheckedBorderColor = Dim.copy(alpha = 0.5f)
+                    )
+                )
+            }
+            if (followSystem) {
+                Text("Volume diatur lewat pengaturan suara HP (Volume alarm).", color = Dim, fontSize = 13.sp)
+                val sysVol = if (resumes >= 0) c.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM) else 0
+                if (sysVol == 0) Text("Volume alarm HP sedang 0, alarm tidak akan terdengar.", color = Color(0xFFFFB4AB), fontSize = 13.sp)
+                TextButton({ c.startActivity(Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)) }) {
+                    Text("Buka pengaturan suara", color = Sun)
+                }
+            } else {
+                Text("Volume alarm: $volume%", color = Dim, fontSize = 13.sp)
+                Slider(
+                    value = volume.toFloat(), onValueChange = { volume = it.roundToInt() }, valueRange = 10f..100f,
+                    colors = SliderDefaults.colors(thumbColor = Sun, activeTrackColor = Sun, inactiveTrackColor = RaisedHi)
+                )
             }
 
             Spacer(Modifier.height(24.dp))
