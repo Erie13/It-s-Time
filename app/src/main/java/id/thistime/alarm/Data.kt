@@ -12,6 +12,8 @@ class Settings(c: Context) {
     var mode: String get() = sp.getString("mode", "text")!!; set(v) { sp.edit().putString("mode", v).apply() }
     var reps: Int get() = sp.getInt("reps", 10); set(v) { sp.edit().putInt("reps", v).apply() }
     var sound: String get() = sp.getString("sound", "alarm")!!; set(v) { sp.edit().putString("sound", v).apply() }
+    var volume: Int get() = sp.getInt("volume", 100); set(v) { sp.edit().putInt("volume", v).apply() }
+    var followSystem: Boolean get() = sp.getBoolean("follow", true); set(v) { sp.edit().putBoolean("follow", v).apply() }
     var customUri: String? get() = sp.getString("curi", null); set(v) { sp.edit().putString("curi", v).apply() }
     var customName: String? get() = sp.getString("cname", null); set(v) { sp.edit().putString("cname", v).apply() }
     var alarms: List<Alarm>
