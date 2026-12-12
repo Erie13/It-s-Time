@@ -21,8 +21,13 @@ object AlarmScheduler {
     )
 
     private fun set(c: Context, at: Long, code: Int) {
-        c.getSystemService(AlarmManager::class.java)
-            .setAlarmClock(AlarmManager.AlarmClockInfo(at, show(c)), trigger(c, code))
+        val am = c.getSystemService(AlarmManager::class.java)
+        try {
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show(c)), trigger(c, code))
+        } catch (e: SecurityException) {
+            // Izin alarm tepat belum diberikan (Android 12+): jangan crash, pakai alarm biasa.
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, trigger(c, code))
+        }
     }
 
     /** Jadwalkan alarm aktif yang paling dekat. Dipanggil lagi tiap kali ada alarm bunyi. */
