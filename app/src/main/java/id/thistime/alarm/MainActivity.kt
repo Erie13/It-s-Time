@@ -1,8 +1,10 @@
 package id.thistime.alarm
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -23,9 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -34,6 +39,13 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Kalau app sebelumnya crash, tampilkan laporan errornya dulu.
+        val crash = CrashReporter.take(this)
+        if (crash != null && !intent.getBooleanExtra("skipCrash", false)) {
+            startActivity(Intent(this, CrashActivity::class.java).putExtra("report", crash))
+            finish()
+            return
+        }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -70,6 +82,19 @@ fun Home() {
         }
     }
     val askPerm = { perm.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.POST_NOTIFICATIONS)) }
+    LaunchedEffect(Unit) { askPerm() }   // minta izin sejak app dibuka (Android 13+ wajib untuk notifikasi)
+
+    // Cek izin yang membuat layar alarm bisa muncul; diperbarui tiap kembali dari Pengaturan.
+    val owner = LocalLifecycleOwner.current
+    var resumes by remember { mutableIntStateOf(0) }
+    DisposableEffect(owner) {
+        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) resumes++ }
+        owner.lifecycle.addObserver(o)
+        onDispose { owner.lifecycle.removeObserver(o) }
+    }
+    val nm = c.getSystemService(NotificationManager::class.java)
+    val notifOk = resumes >= 0 && nm.areNotificationsEnabled()
+    val fsiOk = Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()
 
     fun save() { st.mode = mode; st.reps = reps; st.sound = snd }
     fun commit() {
@@ -106,6 +131,26 @@ fun Home() {
                 .verticalScroll(rememberScrollState()).navigationBarsPadding().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            if (!notifOk || !fsiOk) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(RaisedHi).padding(16.dp)
+                ) {
+                    Text("Layar alarm bisa tidak muncul", color = Ice, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (!notifOk) "Notifikasi dimatikan untuk app ini." else "Izin notifikasi layar penuh belum aktif.",
+                        color = Dim, fontSize = 13.sp
+                    )
+                    TextButton({
+                        val i = if (!notifOk)
+                            Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.packageName)
+                        else if (Build.VERSION.SDK_INT >= 34)
+                            Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + c.packageName))
+                        else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.packageName))
+                        c.startActivity(i)
+                    }) { Text("Buka pengaturan", color = Sun) }
+                }
+            }
             Text("Alarm", color = Ice, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             if (alarms.isEmpty()) Text("Belum ada alarm.", color = Dim)
             alarms.forEachIndexed { idx, a ->
@@ -179,7 +224,7 @@ fun Home() {
     if (showPicker) AlertDialog(
         onDismissRequest = { showPicker = false },
         title = { Text("Pilih jam alarm") },
-        text = { TimePicker(ts) },
+        text = { Box(Modifier.verticalScroll(rememberScrollState())) { TimePicker(ts) } },
         confirmButton = {
             TextButton({
                 if (alarms.none { it.h == ts.hour && it.m == ts.minute }) alarms.add(Alarm(ts.hour, ts.minute, true))
