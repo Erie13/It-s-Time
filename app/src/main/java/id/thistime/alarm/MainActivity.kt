@@ -196,7 +196,7 @@ fun Home() {
 
             Spacer(Modifier.height(20.dp))
             Text("Push up", color = Ice, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text("Dihitung otomatis lewat kamera depan.", color = Dim, fontSize = 13.sp)
+            Text("Taruh HP berdiri di depan kepala, kamera menghadap wajah. Dihitung otomatis.", color = Dim, fontSize = 13.sp)
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 OutlinedButton({ reps = (reps - 1).coerceAtLeast(1) }) { Text("−", color = Ice) }
                 Text("$reps", color = Ice, fontSize = 34.sp, fontWeight = FontWeight.Light)
